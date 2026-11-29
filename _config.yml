@@ -1,5 +1,6 @@
 # ── Identity ──────────────────────────────────────
 title:       Lagtency
+description: "Performance Black Magic — deep dives into performance, latency, and systems engineering."
 url:         "https://lagtency.com"
 baseurl:     ""
 author:      proxylat
@@ -30,7 +31,6 @@ plugins:
 
 feed:
   path:         feed.xml
-  excerpt_only: true
 
 # ── Build ─────────────────────────────────────────
 markdown: kramdown
@@ -38,12 +38,14 @@ markdown: kramdown
 sass:
   sass_dir:  css
   style:     compressed
-  sourcemap: never
+  sourcemap: always
 
 exclude:
   - vendor/
   - LICENSE
   - README.md
+  - AGENTS.md
+  - benchmax.md
   - Gemfile
   - Gemfile.lock
   - package.json

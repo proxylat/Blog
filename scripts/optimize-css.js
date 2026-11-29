@@ -63,6 +63,7 @@ const run = async () => {
       css,
       shouldDrop: (sel) => {
         if (sel.includes('.dark-theme')) return false;
+        if (sel.includes('.theme-toggle')) return false;
         if (sel.includes(':visited')) return false
         if (sel.includes('h3') || sel.includes('h4')) return false;
         if (sel.includes('.js-plotly-plot')) return false;
