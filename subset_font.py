@@ -1,6 +1,7 @@
 import subprocess
-from pathlib import Path
 from html.parser import HTMLParser
+from pathlib import Path
+
 
 class TextExtractor(HTMLParser):
     def __init__(self):
@@ -36,7 +37,7 @@ FONT_OUT = '_site/font/CPMono_v07_Plain.woff2'
 
 text = collect_chars('_site')
 print()
-print(f'Font Subset Optimization:')
+print('Font Subset Optimization:')
 print(f'[subset] {len(text)} total glyphs')
 
 subprocess.run([
