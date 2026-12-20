@@ -7,7 +7,7 @@ const buildDir = '_site';
 
 async function findHtmlFiles(dir, files = []) {
   for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
-    const fullPath = path.join(dir, entry.name);
+    const fullPath = `${dir}${path.sep}${entry.name}`;
     if (entry.isDirectory()) {
       await findHtmlFiles(fullPath, files);
     } else if (entry.isFile() && path.extname(fullPath) === '.html') {
