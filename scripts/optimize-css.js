@@ -10,7 +10,7 @@ const pct = (a, b) => ((1 - b / a) * 100).toFixed(2);
 const htmlFiles = async d => {
   const entries = await fs.readdir(d, { withFileTypes: true });
   const files = await Promise.all(entries.map(e => {
-    const res = path.join(d, e.name);
+    const res = `${d}${path.sep}${e.name}`;
     return e.isDirectory()
       ? htmlFiles(res)
       : (e.isFile() && path.extname(e.name).toLowerCase() === '.html' && !res.includes('report.html') ? res : []);

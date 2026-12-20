@@ -10,6 +10,7 @@
     "size:html": "node scripts/size.js",
     "minify:html": "node scripts/minify.js",
     "build": "npm run build:jekyll && npm run subset:font && npm run optimize:css && npm run inline:css && npm run size:html && npm run minify:html",
+    "lighthouse": "node scripts/lighthouse.js",
     "build:jekyll": "bundle exec jekyll build --config _config.yml",
     "dev": "npm run build && npx serve _site"
   },
@@ -23,6 +24,7 @@
   "devDependencies": {
     "@minify-html/node": "^0.18.1",
     "dropcss": "^1.0.16",
+    "lighthouse": "13.8.0",
     "lightningcss": "^1.33.0",
     "sharp": "^0.35.5"
   }
