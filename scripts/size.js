@@ -4,8 +4,21 @@ import sharp from 'sharp';
 
 const DIST = path.resolve('./_site');
 
-const getAttr = (tag, attr) => tag.match(new RegExp(`\\b${attr}=["']([^"']*)["']`, 'i'))?.[1] ?? null;
-const hasAttr = (tag, attr) => new RegExp(`\\b${attr}[=\\s>]`, 'i').test(tag);
+const ATTR_VAL = {
+  src: /\bsrc=["']([^"']*)["']/i,
+  href: /\bhref=["']([^"']*)["']/i,
+};
+const ATTR_HAS = {
+  style: /\bstyle[=\s>]/i,
+  loading: /\bloading[=\s>]/i,
+  width: /\bwidth[=\s>]/i,
+  height: /\bheight[=\s>]/i,
+  'data-lazy-video': /\bdata-lazy-video[=\s>]/i,
+  'data-src': /\bdata-src[=\s>]/i,
+  target: /\btarget[=\s>]/i,
+};
+const getAttr = (tag, attr) => tag.match(ATTR_VAL[attr])?.[1] ?? null;
+const hasAttr = (tag, attr) => ATTR_HAS[attr].test(tag);
 const addAttr = (tag, attrs) => tag.replace(/(\s*\/?)>$/, ` ${attrs}$1>`);
 
 const SITE_HOSTS = new Set(['lagtency.com', 'www.lagtency.com', 'localhost', '127.0.0.1']);
@@ -60,7 +73,9 @@ async function processFile(file) {
             t = addAttr(t, `width="${width}" height="${height}"`);
             imgActions.push(`${width}x${height}`);
           }
-        } catch (_) {}
+        } catch (err) {
+          throw new Error(`[size] failed to read image metadata for ${imgPath}: ${err.message}`, { cause: err });
+        }
       }
     }
 
@@ -127,7 +142,7 @@ async function processFile(file) {
 
 async function walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
+    const full = `${dir}${path.sep}${entry.name}`;
     entry.isDirectory() ? await walk(full) : entry.name.endsWith('.html') && await processFile(full);
   }
 }

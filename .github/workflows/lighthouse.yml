@@ -1,0 +1,141 @@
+name: Lighthouse
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      site: ${{ steps.filter.outputs.site }}
+      py: ${{ steps.filter.outputs.py }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Classify changed files
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "site=true" >> "$GITHUB_OUTPUT"
+            echo "py=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            FILES="$(git diff --name-only "${HEAD_SHA}~1..${HEAD_SHA}" 2>/dev/null || git ls-files)"
+          else
+            FILES="$(git diff --name-only "${BASE_SHA}..${HEAD_SHA}")"
+          fi
+          site=false
+          py=false
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case "$f" in
+              README.md|AGENTS.md|benchmax.md|LICENSE|.github/*)
+                ;;
+              *.py)
+                py=true
+                site=true
+                ;;
+              *)
+                site=true
+                ;;
+            esac
+          done <<< "$FILES"
+          echo "site=$site" >> "$GITHUB_OUTPUT"
+          echo "py=$py" >> "$GITHUB_OUTPUT"
+
+  py-lint:
+    needs: [changes]
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.changes.outputs.py == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cache ruff and bandit
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.local/share/pipx
+            ~/.local/bin
+          key: ${{ runner.os }}-py-lint-ruff-bandit-v1
+      - name: Lint and compile Python
+        run: |
+          export PIPX_HOME="$HOME/.local/share/pipx"
+          export PIPX_BIN_DIR="$HOME/.local/bin"
+          export PATH="$PIPX_BIN_DIR:$PATH"
+          command -v ruff >/dev/null 2>&1 || pipx install ruff
+          command -v bandit >/dev/null 2>&1 || pipx install bandit
+          python3 -m py_compile subset_font.py
+          ruff check subset_font.py
+          bandit -q -ll subset_font.py
+
+  lighthouse:
+    needs: [changes]
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.changes.outputs.site == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
+        with:
+          bundler-cache: true
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Ensure uv for font subsetting
+        run: |
+          export PIPX_HOME="$HOME/.local/share/pipx"
+          export PIPX_BIN_DIR="$HOME/.local/bin"
+          export PATH="$PIPX_BIN_DIR:$PATH"
+          command -v uv >/dev/null 2>&1 || pipx install uv
+          echo "$PIPX_BIN_DIR" >> "$GITHUB_PATH"
+      - name: Check script syntax
+        run: |
+          for f in scripts/*.js; do
+            node --check "$f"
+          done
+      - run: npm ci --ignore-scripts=false
+      - run: npm run build
+      - run: npm run lighthouse
+
+  ci-gate:
+    needs: [changes, py-lint, lighthouse]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify upstream jobs
+        env:
+          RES_CHANGES: ${{ needs.changes.result }}
+          RES_PY: ${{ needs.py-lint.result }}
+          RES_LIGHTHOUSE: ${{ needs.lighthouse.result }}
+        run: |
+          for r in "$RES_CHANGES" "$RES_PY" "$RES_LIGHTHOUSE"; do
+            if [ "$r" != "success" ] && [ "$r" != "skipped" ]; then
+              echo "::error::Upstream job failed with status: $r"
+              exit 1
+            fi
+          done

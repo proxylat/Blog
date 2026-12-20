@@ -7,7 +7,7 @@ const cssPath = path.join(cssDir, 'main.css');
 
 async function findHtmlFiles(dir, files = []) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
+    const full = `${dir}${path.sep}${entry.name}`;
     if (entry.isDirectory()) await findHtmlFiles(full, files);
     else if (entry.isFile() && entry.name.endsWith('.html')) files.push(full);
   }
@@ -17,9 +17,9 @@ async function findHtmlFiles(dir, files = []) {
 let css;
 try {
   css = await readFile(cssPath, 'utf8');
-} catch {
-  console.warn('[inline] main.css not found, skipping');
-  process.exit(0);
+} catch (err) {
+  console.error(`[inline] required ${cssPath} not found: ${err.message}`);
+  process.exit(1);
 }
 
 const files = await findHtmlFiles(buildDir);

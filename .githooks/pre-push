@@ -1,7 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+if [ "${LAB_CHECK_ACTIVE:-0}" != "1" ] && command -v lab-check >/dev/null 2>&1; then
+  exec lab-check --full
+fi
+
 for f in scripts/*.js; do
   node --check "$f"
 done
-bundle exec jekyll build --config _config.yml
+
+npm run build
+
+if { [ -n "${CHROME_PATH:-}" ] && [ -x "$CHROME_PATH" ]; } \
+  || [ -x /usr/bin/chromium ] \
+  || [ -x /usr/bin/google-chrome ] \
+  || [ -x /usr/bin/google-chrome-stable ]; then
+  npm run lighthouse
+else
+  echo "WARN: no Chrome or Chromium found; Lighthouse skipped" >&2
+fi
